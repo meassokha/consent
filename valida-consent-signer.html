@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- No network access at all: the page cannot send your key anywhere. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Valida Consent Signer - offline</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --card: #ffffff; --line: #e2e5ea; --text: #1b2230; --muted: #5f6b7a;
+    --accent: #0f6e66; --accent-soft: #e3f2f0; --ok: #177245; --ok-soft: #e6f4ec;
+    --warn: #8a5a00; --warn-soft: #fff4dc; --err: #b42318; --err-soft: #fdecea;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12161c; --card: #1a1f27; --line: #2c333d; --text: #e6e9ee; --muted: #9aa4b1;
+      --accent: #4fb8ad; --accent-soft: #173330; --ok: #5cc98e; --ok-soft: #15301f;
+      --warn: #f0b84a; --warn-soft: #33290f; --err: #f27b6f; --err-soft: #3a1915;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Khmer", sans-serif; }
+  header { border-bottom: 1px solid var(--line); background: var(--card); }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 0 20px; }
+  header .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 18px; padding-bottom: 18px; flex-wrap: wrap; }
+  h1 { font-size: 19px; margin: 0; letter-spacing: -0.01em; }
+  header p { margin: 2px 0 0; color: var(--muted); font-size: 13.5px; }
+  header code { font-size: 12.5px; }
+  .pill { font-size: 12.5px; padding: 5px 10px; border-radius: 999px; background: var(--ok-soft); color: var(--ok); white-space: nowrap; font-weight: 600; }
+  main { padding: 24px 0 64px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px 22px; margin-bottom: 16px; }
+  .step { display: flex; align-items: baseline; gap: 12px; margin-bottom: 4px; }
+  .num { flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--accent-soft); color: var(--accent);
+    display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; transform: translateY(-1px); }
+  h2 { font-size: 16px; margin: 0; }
+  .hint { color: var(--muted); font-size: 13.5px; margin: 4px 0 12px 38px; }
+  .body { margin-left: 38px; }
+  textarea, input[type=text] { width: 100%; font: 12.5px/1.45 var(--mono); color: var(--text); background: var(--bg);
+    border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+  textarea { min-height: 120px; resize: vertical; }
+  textarea:focus, input[type=text]:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  textarea.masked { filter: blur(4px); }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 640px) { .grid2 { grid-template-columns: 1fr; } .hint, .body { margin-left: 0; } }
+  label.small { display: block; font-size: 12.5px; color: var(--muted); margin: 10px 0 4px; font-weight: 600; }
+  .file { font-size: 13px; }
+  button { font: inherit; font-size: 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--text);
+    padding: 7px 14px; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; padding: 10px 20px; }
+  button.primary:hover { filter: brightness(1.08); }
+  button.link { border: none; background: none; color: var(--accent); padding: 0; font-size: 13px; }
+  .info { font-size: 13px; margin-top: 8px; padding: 9px 12px; border-radius: 8px; background: var(--bg); border: 1px solid var(--line); display: none; }
+  .info.show { display: block; }
+  .info div { margin: 2px 0; }
+  .radio { display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+  .radio label { display: flex; gap: 8px; align-items: baseline; cursor: pointer; }
+  .radio small { color: var(--muted); }
+  details { margin-top: 10px; }
+  summary { cursor: pointer; color: var(--accent); font-size: 13.5px; }
+  .checks { list-style: none; padding: 0; margin: 0 0 14px; }
+  .checks li { padding: 8px 12px; border-radius: 8px; margin-bottom: 6px; font-size: 13.5px; display: flex; gap: 8px; }
+  .checks li .ic { font-weight: 700; flex: none; width: 16px; }
+  .ok { background: var(--ok-soft); color: var(--ok); }
+  .warn { background: var(--warn-soft); color: var(--warn); }
+  .err { background: var(--err-soft); color: var(--err); }
+  .checks li.info { background: var(--bg); color: var(--muted); border: 1px solid var(--line); }
+  pre { font: 12px/1.5 var(--mono); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 12px; overflow: auto;
+    max-height: 420px; white-space: pre-wrap; word-break: break-all; margin: 6px 0 0; }
+  #output { display: none; }
+  #output.show { display: block; }
+  .actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .copied { color: var(--ok); font-size: 13px; font-weight: 600; }
+  .mt { margin-top: 14px; }
+  .variant { border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin-bottom: 10px; }
+  .variant:first-child { border-color: var(--accent); }
+  .vhead { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+  .vnum { font-size: 12px; font-weight: 700; color: var(--accent); background: var(--accent-soft); border-radius: 999px; padding: 2px 9px; }
+  .vwhy, .vmeta { font-size: 13px; color: var(--muted); margin: 4px 0 10px; }
+  .vmeta { font-family: var(--mono); font-size: 12px; word-break: break-all; }
+  footer { color: var(--muted); font-size: 12.5px; text-align: center; margin-top: 28px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div>
+      <h1>Valida consent signer</h1>
+      <p>Builds the body for <code>POST /consent-engine/v1/api/consents/sign/representative</code></p>
+    </div>
+    <span class="pill" title="The page has a Content-Security-Policy that blocks every network request.">Offline - nothing leaves this page</span>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="card">
+    <div class="step"><span class="num">1</span><h2>Init consent response</h2></div>
+    <p class="hint">In Hoppscotch, run <b>3. Initialize KYC consent</b>, then copy the whole response and paste it here. Sign right away: the consent expires.</p>
+    <div class="body">
+      <textarea id="initResp" spellcheck="false" placeholder='{ "code": "SUCCESS", "message": "Successfully", "data": { "consent_id": "...", ... } }'></textarea>
+      <div id="initInfo" class="info"></div>
+      <details id="initReqBox" open>
+        <summary>1b. Init request body (the exact JSON you sent)</summary>
+        <p class="hint" style="margin-left:0">The init response does not return <code>data_processor_id</code> or <code>data_owner_reference</code>, but the guide signs them. In Hoppscotch, after step 3, copy the value of the environment variable <code>init_request_json</code> (also printed in the Console tab) and paste it here. Only <code>data_processor_id</code> and <code>data_owner_reference</code> are used; everything else (including <code>partner_ref</code>) comes from the response.</p>
+        <textarea id="initReq" spellcheck="false" style="min-height:80px" placeholder='{"data_processor_id":"...","data_owner_reference":{...}}'></textarea>
+      </details>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="step"><span class="num">2</span><h2>Certificate from Valida (.crt)</h2></div>
+    <p class="hint">PEM or DER both work. This goes into <code>processor_certificate</code>.</p>
+    <div class="body">
+      <div class="row"><input class="file" type="file" id="certFile" accept=".crt,.cer,.pem,.der"></div>
+      <textarea id="certText" spellcheck="false" placeholder="-----BEGIN CERTIFICATE-----&#10;...&#10;-----END CERTIFICATE-----"></textarea>
+      <div id="certInfo" class="info"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="step"><span class="num">3</span><h2>Your private key</h2></div>
+    <p class="hint">The key you used to make the CSR. PKCS#8, PKCS#1 (RSA) and SEC1 (EC) are accepted. It is only used inside this tab.</p>
+    <div class="body">
+      <div class="row">
+        <input class="file" type="file" id="keyFile" accept=".key,.pem,.der,.p8">
+        <button class="link" id="keyToggle" type="button">Show key text</button>
+      </div>
+      <textarea id="keyText" class="masked" spellcheck="false" autocomplete="off" placeholder="-----BEGIN PRIVATE KEY-----&#10;...&#10;-----END PRIVATE KEY-----"></textarea>
+      <div id="keyInfo" class="info"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="step"><span class="num">4</span><h2>Options</h2></div>
+    <p class="hint">The consent record is built the way Valida's own Postman collection builds it (this differs from the PDF guide).</p>
+    <div class="body">
+      <label class="small">Data owner signature</label>
+      <div class="radio">
+        <label><input type="radio" name="ownerMode" value="same" checked> <span>Partner signs as the owner's representative <small>- same certificate and key (default for /sign/representative)</small></span></label>
+        <label><input type="radio" name="ownerMode" value="separate"> <span>Separate owner certificate and key <small>- e.g. a <code>&lt;data_owner_id&gt;.user.valida</code> certificate</small></span></label>
+      </div>
+      <div id="ownerSeparate" style="display:none" class="mt">
+        <div class="grid2">
+          <div>
+            <label class="small">Owner certificate</label>
+            <input class="file" type="file" id="ownerCertFile" accept=".crt,.cer,.pem,.der">
+            <textarea id="ownerCertText" spellcheck="false" placeholder="-----BEGIN CERTIFICATE-----"></textarea>
+          </div>
+          <div>
+            <label class="small">Owner private key</label>
+            <input class="file" type="file" id="ownerKeyFile" accept=".key,.pem,.der,.p8">
+            <textarea id="ownerKeyText" class="masked" spellcheck="false" placeholder="-----BEGIN PRIVATE KEY-----"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div>
+          <label class="small">Processor signer label (used exactly, spaces included)</label>
+          <input type="text" id="procLabel" placeholder="from data.processor_signer_label">
+        </div>
+        <div>
+          <label class="small">Owner signer label</label>
+          <input type="text" id="ownerLabel" placeholder="from data.data_owner_id">
+        </div>
+      </div>
+
+      <label class="small">owner_properties (filled automatically from box 1b, the same way as Valida's Postman sample; portrait_hash is a test placeholder)</label>
+      <textarea id="ownerProps" spellcheck="false" style="min-height:70px" placeholder='Leave empty to skip. Example: { "auth_proof": { "id_type": "NID", "id_num_hash": "...", "portrait_hash": "..." } }'></textarea>
+    </div>
+  </section>
+
+  <div class="actions" style="margin: 6px 0 18px">
+    <button class="primary" id="go" type="button">Generate signatures</button>
+    <button id="clear" type="button">Clear everything</button>
+  </div>
+
+  <section class="card" id="output">
+    <div class="step"><span class="num">5</span><h2>Result</h2></div>
+    <div class="body">
+      <ul class="checks" id="checks"></ul>
+      <div id="resultBlock">
+        <p class="hint" style="margin-left:0">Copy the body, paste it as the whole Body of <b>4. Sign consent</b> in Hoppscotch, and Send right away.</p>
+        <div id="variants"></div>
+      </div>
+    </div>
+  </section>
+
+  <footer>Implements "Canonical JSON &amp; Signing" from the Valida Partner API Integration Guide v1 (21 Oct 2026). Close this tab when you are done.</footer>
+</main>
+
+<script id="core">
+// ======================================================================
+// Core: canonical JSON, DER/PEM parsing, signing. No DOM access here.
+// ======================================================================
+const enc = new TextEncoder();
+const dec = new TextDecoder();
+
+// Exactly the guide's canonicalize(): sorted keys at every level,
+// arrays keep order, null properties dropped, raw UTF-8 kept.
+function canonicalize(value) {
+  if (value === null || value === undefined) return 'null';
+  if (Array.isArray(value)) return '[' + value.map(canonicalize).join(',') + ']';
+  if (typeof value === 'object') {
+    const keys = Object.keys(value).filter(k => value[k] != null).sort();
+    return '{' + keys.map(k => JSON.stringify(k) + ':' + canonicalize(value[k])).join(',') + '}';
+  }
+  return JSON.stringify(value);
+}
+
+function b64encode(bytes) {
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+function b64decode(str) {
+  const s = atob(str.replace(/[^A-Za-z0-9+/=]/g, ''));
+  const out = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
+  return out;
+}
+function concat(...arrs) {
+  const out = new Uint8Array(arrs.reduce((n, a) => n + a.length, 0));
+  let o = 0;
+  for (const a of arrs) { out.set(a, o); o += a.length; }
+  return out;
+}
+function derLen(n) {
+  if (n < 0x80) return Uint8Array.of(n);
+  const b = [];
+  while (n > 0) { b.unshift(n & 0xff); n = Math.floor(n / 256); }
+  return Uint8Array.of(0x80 | b.length, ...b);
+}
+function tlv(tag, content) { return concat(Uint8Array.of(tag), derLen(content.length), content); }
+
+function readTLV(buf, pos) {
+  if (pos + 2 > buf.length) throw new Error('DER data is truncated');
+  const tag = buf[pos];
+  let len = buf[pos + 1], hdr = 2;
+  if (len & 0x80) {
+    const n = len & 0x7f;
+    if (n === 0 || n > 4) throw new Error('Unsupported DER length encoding');
+    len = 0;
+    for (let i = 0; i < n; i++) len = len * 256 + buf[pos + 2 + i];
+    hdr += n;
+  }
+  const start = pos + hdr, end = start + len;
+  if (end > buf.length) throw new Error('DER length runs past the end of the data');
+  return { tag, start, end, raw: buf.subarray(pos, end), content: buf.subarray(start, end) };
+}
+function children(buf, t) {
+  const out = [];
+  let p = t.start;
+  while (p < t.end) { const c = readTLV(buf, p); out.push(c); p = c.end; }
+  return out;
+}
+function oidStr(bytes) {
+  const parts = [];
+  let v = 0;
+  for (const b of bytes) { v = v * 128 + (b & 0x7f); if (!(b & 0x80)) { parts.push(v); v = 0; } }
+  const first = parts.shift();
+  const a = first < 80 ? Math.floor(first / 40) : 2;
+  return [a, first - a * 40, ...parts].join('.');
+}
+
+const OID = { rsa: '1.2.840.113549.1.1.1', rsaPss: '1.2.840.113549.1.1.10', ec: '1.2.840.10045.2.1', ed25519: '1.3.101.112', san: '2.5.29.17' };
+const CURVES = { '1.2.840.10045.3.1.7': 'P-256', '1.3.132.0.34': 'P-384', '1.3.132.0.35': 'P-521' };
+const NAME_OIDS = { '2.5.4.3': 'CN', '2.5.4.10': 'O', '2.5.4.11': 'OU', '2.5.4.6': 'C', '2.5.4.7': 'L', '2.5.4.8': 'ST', '1.2.840.113549.1.9.1': 'E' };
+
+function parseAlgId(buf, t) {
+  const k = children(buf, t);
+  const oid = oidStr(k[0].content);
+  let curve = null;
+  if (k[1] && k[1].tag === 0x06) curve = CURVES[oidStr(k[1].content)] || ('unsupported curve ' + oidStr(k[1].content));
+  return { oid, curve };
+}
+function decodeStr(t) {
+  const c = t.content;
+  if (t.tag === 0x1e) { let s = ''; for (let i = 0; i + 1 < c.length; i += 2) s += String.fromCharCode((c[i] << 8) | c[i + 1]); return s; }
+  if (t.tag === 0x0c) return dec.decode(c);
+  return String.fromCharCode(...c);
+}
+function parseName(buf, t) {
+  const parts = [];
+  let cn = null;
+  for (const set of children(buf, t)) {
+    for (const atv of children(buf, set)) {
+      const [o, v] = children(buf, atv);
+      const key = NAME_OIDS[oidStr(o.content)] || oidStr(o.content);
+      const val = decodeStr(v);
+      if (key === 'CN') cn = val;
+      parts.push(key + '=' + val);
+    }
+  }
+  return { dn: parts.join(', '), cn };
+}
+function parseTime(t) {
+  const s = String.fromCharCode(...t.content);
+  let y, rest;
+  if (t.tag === 0x17) { y = parseInt(s.slice(0, 2), 10); y += y < 50 ? 2000 : 1900; rest = s.slice(2); }
+  else { y = parseInt(s.slice(0, 4), 10); rest = s.slice(4); }
+  const [mo, d, h, mi, se] = [0, 2, 4, 6, 8].map(i => parseInt(rest.slice(i, i + 2), 10) || 0);
+  return new Date(Date.UTC(y, mo - 1, d, h, mi, se));
+}
+
+function parseCertDer(der) {
+  const cert = readTLV(der, 0);
+  if (cert.tag !== 0x30) throw new Error('This is not an X.509 certificate');
+  const tbs = children(der, cert)[0];
+  const k = children(der, tbs);
+  const i = k[0].tag === 0xa0 ? 1 : 0; // optional version field
+  const issuer = parseName(der, k[i + 2]);
+  const validity = children(der, k[i + 3]);
+  const subject = parseName(der, k[i + 4]);
+  const spki = k[i + 5];
+  const alg = parseAlgId(der, children(der, spki)[0]);
+  const san = [];
+  const ext = k.find(x => x.tag === 0xa3);
+  if (ext) {
+    const seq = children(der, ext)[0];
+    for (const e of children(der, seq)) {
+      const ek = children(der, e);
+      if (oidStr(ek[0].content) === OID.san) {
+        const oct = ek[ek.length - 1].content;
+        const names = readTLV(oct, 0);
+        for (const g of children(oct, names)) if (g.tag === 0x82) san.push(String.fromCharCode(...g.content));
+      }
+    }
+  }
+  return {
+    subject, issuer, san,
+    notBefore: parseTime(validity[0]), notAfter: parseTime(validity[1]),
+    spkiDer: spki.raw.slice(),
+    keyType: alg.oid === OID.rsa ? 'RSA' : alg.oid === OID.ec ? 'EC' : 'unsupported (' + alg.oid + ')',
+    curve: alg.curve,
+  };
+}
+
+function pemBlocks(text) {
+  const re = /-----BEGIN ([A-Z0-9 ]+)-----([\s\S]*?)-----END \1-----/g;
+  const out = [];
+  let m;
+  while ((m = re.exec(text))) {
+    const legacyEncrypted = /Proc-Type:\s*4,ENCRYPTED/i.test(m[2]);
+    out.push({ label: m[1], der: legacyEncrypted ? null : b64decode(m[2]), legacyEncrypted });
+  }
+  return out;
+}
+function toPem(label, der) {
+  return `-----BEGIN ${label}-----\n${b64encode(der).match(/.{1,64}/g).join('\n')}\n-----END ${label}-----`;
+}
+
+// Certificate text (PEM) -> parsed info + the normalised PEM string we submit.
+function parseCertText(text) {
+  const blocks = pemBlocks(text || '');
+  if (!blocks.length) throw new Error('No PEM certificate found. Load the .crt file or paste it including the -----BEGIN CERTIFICATE----- line.');
+  const certs = blocks.filter(b => /^(X509 |TRUSTED )?CERTIFICATE$/.test(b.label));
+  if (!certs.length) {
+    if (blocks.some(b => /REQUEST/.test(b.label))) throw new Error('That is your CSR, not the certificate. Use the .crt file Valida sent back.');
+    if (blocks.some(b => /PRIVATE KEY/.test(b.label))) throw new Error('That is a private key. The certificate is the .crt file from Valida.');
+    throw new Error('No certificate block found (found: ' + blocks.map(b => b.label).join(', ') + ').');
+  }
+  const info = parseCertDer(certs[0].der);
+  // The PEM is rebuilt from DER (64-char lines, LF, no trailing newline). The same string is
+  // used in processor_certificate AND inside the owner payload, so they always match byte for byte.
+  return Object.assign(info, { pem: toPem('CERTIFICATE', certs[0].der), count: certs.length });
+}
+
+// Private key text (PEM) -> { kind, curve, format, pkcs8 }
+function parseKeyText(text) {
+  const blocks = pemBlocks(text || '');
+  if (!blocks.length) throw new Error('No PEM key found. Load the key file or paste it including the -----BEGIN ... PRIVATE KEY----- line.');
+  const b = blocks.find(x => /PRIVATE KEY$/.test(x.label));
+  if (!b) {
+    if (blocks.some(x => x.label === 'CERTIFICATE')) throw new Error('That is a certificate. This box needs the private key you generated before the CSR.');
+    if (blocks.some(x => /PUBLIC KEY/.test(x.label))) throw new Error('That is the public key. Signing needs the private key.');
+    throw new Error('No private key block found (found: ' + blocks.map(x => x.label).join(', ') + ').');
+  }
+  if (b.label === 'ENCRYPTED PRIVATE KEY' || b.legacyEncrypted) {
+    throw new Error('This key is password-protected. Make a decrypted copy first:  openssl pkey -in your.key -out your-decrypted.key');
+  }
+  if (b.label === 'PRIVATE KEY') return keyFromPkcs8(b.der);
+  if (b.label === 'RSA PRIVATE KEY') return { kind: 'RSA', format: 'PKCS#1', pkcs8: rsaPkcs1ToPkcs8(b.der) };
+  if (b.label === 'EC PRIVATE KEY') return ecSec1ToPkcs8(b.der);
+  throw new Error('Unsupported key type: ' + b.label);
+}
+function keyFromPkcs8(der) {
+  const top = readTLV(der, 0);
+  const alg = parseAlgId(der, children(der, top)[1]);
+  if (alg.oid === OID.rsa) return { kind: 'RSA', format: 'PKCS#8', pkcs8: der };
+  if (alg.oid === OID.ec) {
+    if (!/^P-\d+$/.test(alg.curve || '')) throw new Error('EC curve not supported: ' + alg.curve);
+    return { kind: 'EC', curve: alg.curve, format: 'PKCS#8', pkcs8: der };
+  }
+  if (alg.oid === OID.rsaPss) throw new Error('This is an RSA-PSS key. The API expects a plain RSA key (PKCS#1 v1.5 signatures).');
+  if (alg.oid === OID.ed25519) throw new Error('Ed25519 keys are not supported by the API (use RSA or EC).');
+  throw new Error('Unsupported key algorithm (OID ' + alg.oid + ').');
+}
+function rsaPkcs1ToPkcs8(pkcs1) {
+  const algId = Uint8Array.from([0x30, 0x0d, 0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x01, 0x05, 0x00]);
+  return tlv(0x30, concat(Uint8Array.of(0x02, 0x01, 0x00), algId, tlv(0x04, pkcs1)));
+}
+function ecSec1ToPkcs8(sec1) {
+  const top = readTLV(sec1, 0);
+  const params = children(sec1, top).find(x => x.tag === 0xa0);
+  if (!params) throw new Error('This EC key has no curve info. Convert it:  openssl pkcs8 -topk8 -nocrypt -in key.pem -out key-pkcs8.pem');
+  const curveOid = children(sec1, params)[0];
+  const curve = CURVES[oidStr(curveOid.content)];
+  if (!curve) throw new Error('EC curve not supported (OID ' + oidStr(curveOid.content) + ').');
+  const ecPublicKeyOid = Uint8Array.from([0x06, 0x07, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01]);
+  const algId = tlv(0x30, concat(ecPublicKeyOid, curveOid.raw));
+  return { kind: 'EC', curve, format: 'SEC1', pkcs8: tlv(0x30, concat(Uint8Array.of(0x02, 0x01, 0x00), algId, tlv(0x04, sec1))) };
+}
+// Binary (DER) key file -> PEM text so everything goes through one path.
+function keyDerToPem(der) {
+  const k = children(der, readTLV(der, 0));
+  if (k[0].tag === 0x30) return toPem('ENCRYPTED PRIVATE KEY', der);
+  if (k[0].tag === 0x02 && k[1] && k[1].tag === 0x30) return toPem('PRIVATE KEY', der);
+  if (k[0].tag === 0x02 && k[0].content.length === 1 && k[0].content[0] === 1 && k[1] && k[1].tag === 0x04) return toPem('EC PRIVATE KEY', der);
+  if (k[0].tag === 0x02 && k[1] && k[1].tag === 0x02) return toPem('RSA PRIVATE KEY', der);
+  throw new Error('Unrecognised binary key format.');
+}
+
+// WebCrypto returns ECDSA as raw r||s; Java's SHA256withECDSA expects DER.
+function ecdsaRawToDer(raw) {
+  const n = raw.length / 2;
+  const int = (b) => {
+    let i = 0;
+    while (i < b.length - 1 && b[i] === 0) i++;
+    b = b.subarray(i);
+    if (b[0] & 0x80) b = concat(Uint8Array.of(0), b);
+    return tlv(0x02, b);
+  };
+  return tlv(0x30, concat(int(raw.subarray(0, n)), int(raw.subarray(n))));
+}
+
+function sigAlg(kind) { return kind === 'RSA' ? { name: 'RSASSA-PKCS1-v1_5' } : { name: 'ECDSA', hash: 'SHA-256' }; }
+function importAlg(kind, curve) { return kind === 'RSA' ? { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' } : { name: 'ECDSA', namedCurve: curve }; }
+
+async function importPrivate(key) {
+  try { return await crypto.subtle.importKey('pkcs8', key.pkcs8, importAlg(key.kind, key.curve), false, ['sign']); }
+  catch (e) { throw new Error('The browser could not load this private key (' + (e.message || e.name) + ').'); }
+}
+async function importPublic(cert) {
+  return crypto.subtle.importKey('spki', cert.spkiDer, importAlg(cert.keyType, cert.curve), false, ['verify']);
+}
+async function signString(key, cryptoKey, payload) {
+  const raw = new Uint8Array(await crypto.subtle.sign(sigAlg(key.kind), cryptoKey, enc.encode(payload)));
+  return { raw, b64: b64encode(key.kind === 'RSA' ? raw : ecdsaRawToDer(raw)) };
+}
+
+const RECORD_FIELDS = ['consent_id', 'channel', 'data_owner_id', 'data_processor_id', 'nonce', 'partner_ref',
+  'purpose', 'scope_codes', 'consent_type', 'customer_type', 'data_owner_reference', 'status'];
+
+function parseInitResponse(text) {
+  let j;
+  if (!text || !text.trim()) throw new Error('Box 1 is empty. Paste the init consent response from Hoppscotch.');
+  try { j = JSON.parse(text); } catch (e) { throw new Error('The init response is not valid JSON (' + e.message + ').'); }
+  if (j && typeof j === 'object' && 'code' in j && j.code !== 'SUCCESS') {
+    throw new Error('That init response is an error: ' + j.code + (j.message ? ' - ' + j.message : '') + '. Fix it and run init again.');
+  }
+  const data = j && j.data && typeof j.data === 'object' ? j.data : j;
+  if (!data || !data.consent_id) throw new Error('No consent_id found. Paste the full response of the init call.');
+  return data;
+}
+
+// Fields of data_owner_reference that Valida's server signs (full_name is NOT one of them).
+const VALIDA_OWNER_FIELDS = ['first_name', 'last_name', 'gender', 'marital_status', 'id_type', 'id_number', 'id_expiry_date',
+  'date_of_birth', 'phone_number', 'nationality_code', 'province', 'district', 'commune', 'village', 'pob_province', 'applicant_type'];
+
+function buildConsentRecord(data, mode, initReq) {
+  const notes = [], missing = [];
+  if (mode === 'valida') {
+    // Mirrors the record built in Valida's "Consent Engine - Partner" Postman collection (KYC init).
+    if (!initReq || !initReq.data_processor_id || !initReq.data_owner_reference) {
+      return { record: null, notes, missing: ['data_processor_id', 'data_owner_reference'], skipped: [] };
+    }
+    const r = initReq.data_owner_reference;
+    const owner = {};
+    VALIDA_OWNER_FIELDS.forEach(f => { if (r[f] != null) owner[f] = r[f]; });
+    const record = {
+      consent_id: data.consent_id, channel: data.channel, data_owner_id: data.data_owner_id,
+      data_processor_id: initReq.data_processor_id, nonce: data.nonce, partner_ref: data.partner_ref,
+      purpose: data.purpose, scope_codes: (data.scope_codes || []).join(','), consent_type: data.consent_type,
+      status: data.status, customer_type: 'FULL_KYC', data_owner_reference: owner,
+    };
+    const skipped = Object.keys(data).filter(k => !(k in record) && data[k] != null);
+    return { record, notes, missing, skipped };
+  }
+  if (mode === 'asis') return { record: data, notes, missing, skipped: [] };
+  const record = {};
+  for (const f of RECORD_FIELDS) {
+    if (data[f] != null) record[f] = data[f];
+    else if (mode === 'documented' && initReq && initReq[f] != null) { record[f] = initReq[f]; notes.push(f + ' from the init request body'); }
+    else if (mode === 'documented' && f !== 'customer_type') missing.push(f);
+  }
+  const skipped = Object.keys(data).filter(k => !RECORD_FIELDS.includes(k) && data[k] != null);
+  return { record, notes, missing, skipped };
+}
+
+// Main entry. Returns { body, checks, canonical, processorPayload, ownerPayload }.
+async function generate(o) {
+  const checks = [];
+  // variant = true marks lines that only describe this record/label combination
+  const add = (level, text, variant) => checks.push({ level, text, variant: !!variant });
+  const fail = (text) => { add('err', text); return { checks }; };
+
+  let data, initReq = null, procCert, procKey, ownerCert, ownerKey, ownerProps = null;
+  try { data = parseInitResponse(o.initText); } catch (e) { return fail(e.message); }
+  if (data.status && data.status !== 'INITIATED') add('warn', 'Consent status is ' + data.status + ', not INITIATED. Sign only works on a fresh INITIATED consent - run init again.');
+  if (o.initReqText && o.initReqText.trim()) {
+    try { initReq = JSON.parse(o.initReqText); } catch (e) { return fail('Init request body is not valid JSON (' + e.message + ').'); }
+    if (JSON.stringify(initReq).includes('<<')) return fail('The init request body still contains <<variables>>. Paste the init_request_json value instead (see box 1b).');
+  }
+
+  const { record, notes, missing, skipped } = buildConsentRecord(data, o.recordMode, initReq);
+  if (missing.length) {
+    const critical = missing.filter(f => ['data_processor_id', 'data_owner_reference', 'consent_id', 'data_owner_id'].includes(f));
+    if (critical.length && !initReq) return fail('NEEDS_INIT_REQUEST: the init response has no ' + critical.join(' / ') + '. Paste the init request body in box 1b.');
+    add('warn', 'Not in the response, left out of the record: ' + missing.join(', ') + '.', true);
+  }
+  notes.forEach(n => add('info', n + '.', true));
+
+  try { procCert = parseCertText(o.procCertText); } catch (e) { return fail('Certificate: ' + e.message); }
+  try { procKey = parseKeyText(o.procKeyText); } catch (e) { return fail('Private key: ' + e.message); }
+  if (o.ownerMode === 'separate') {
+    try { ownerCert = parseCertText(o.ownerCertText); } catch (e) { return fail('Owner certificate: ' + e.message); }
+    try { ownerKey = parseKeyText(o.ownerKeyText); } catch (e) { return fail('Owner private key: ' + e.message); }
+  } else { ownerCert = procCert; ownerKey = procKey; }
+
+  if (o.ownerPropsText && o.ownerPropsText.trim()) {
+    try { ownerProps = JSON.parse(o.ownerPropsText); } catch (e) { return fail('owner_properties is not valid JSON (' + e.message + ').'); }
+  }
+
+  const now = o.now ? new Date(o.now * 1000) : new Date();
+  for (const [label, c] of [['Certificate', procCert]].concat(o.ownerMode === 'separate' ? [['Owner certificate', ownerCert]] : [])) {
+    if (c.count > 1) add('warn', label + ': file holds ' + c.count + ' certificates - only the first is used (the API wants one certificate, no chain).');
+    if (now < c.notBefore) add('err', label + ' is not valid until ' + c.notBefore.toISOString() + ' - expect CERTIFICATE_EXPIRED.');
+    else if (now > c.notAfter) add('err', label + ' expired on ' + c.notAfter.toISOString() + ' - expect CERTIFICATE_EXPIRED.');
+  }
+  const names = [procCert.subject.cn].concat(procCert.san).filter(Boolean);
+  if (!names.some(n => /\.partner\.valida$/i.test(n))) {
+    add('warn', 'Certificate name (' + (names.join(', ') || 'none') + ') is not of the form <partner-code>.partner.valida. If Valida issued it, the API may answer CERTIFICATE_NAME_MISMATCH.');
+  }
+
+  for (const [label, k, c] of [['Private key', procKey, procCert]].concat(o.ownerMode === 'separate' ? [['Owner private key', ownerKey, ownerCert]] : [])) {
+    if (k.kind !== c.keyType || (k.kind === 'EC' && k.curve !== c.curve)) {
+      return fail(label + ' is ' + k.kind + (k.curve ? ' ' + k.curve : '') + ' but its certificate holds a ' + c.keyType + (c.curve ? ' ' + c.curve : '') + ' key. They do not belong together.');
+    }
+  }
+
+  // Signer labels are used EXACTLY as returned (the guide: "the exact string"), spaces included.
+  const rawProc = (o.procLabel != null && o.procLabel !== '') ? o.procLabel : (data.processor_signer_label || '');
+  const procLabel = o.labelTrim ? rawProc.trim() : rawProc;
+  const ownerLabel = (o.ownerLabel != null && o.ownerLabel !== '') ? o.ownerLabel : (data.data_owner_id || '');
+  if (!procLabel.trim()) return fail('Processor signer label is empty (init response has no processor_signer_label). Enter it in Options.');
+  if (!ownerLabel.trim()) return fail('Owner signer label is empty (init response has no data_owner_id). Enter it in Options.');
+  if (rawProc !== rawProc.trim()) add('info', 'processor_signer_label has spaces at the start or end: ' + JSON.stringify(rawProc) + '.');
+
+  const canonical = canonicalize(record);
+  const procTs = o.now || Math.floor(Date.now() / 1000);
+  const ownerTs = procTs + 1;
+
+  let procCK, ownerCK;
+  try { procCK = await importPrivate(procKey); ownerCK = ownerKey === procKey ? procCK : await importPrivate(ownerKey); }
+  catch (e) { return fail(e.message); }
+
+  const processorPayload = canonical + String(procTs) + procLabel + 'null';
+  const procSig = await signString(procKey, procCK, processorPayload);
+
+  const processorWire = { index: 0, timestamp: procTs, signer: procLabel, signature: procSig.b64, certificate: procCert.pem };
+  const ownerPayload = canonical + String(ownerTs) + ownerLabel + (ownerProps ? canonicalize(ownerProps) : 'null') + canonicalize(processorWire);
+  const ownerSig = await signString(ownerKey, ownerCK, ownerPayload);
+
+  // Self-check: verify both signatures with the public keys inside the certificates.
+  const okProc = await crypto.subtle.verify(sigAlg(procKey.kind), await importPublic(procCert), procSig.raw, enc.encode(processorPayload));
+  const okOwner = await crypto.subtle.verify(sigAlg(ownerKey.kind), await importPublic(ownerCert), ownerSig.raw, enc.encode(ownerPayload));
+  if (!okProc) return fail('The private key does NOT match the certificate (signature check failed). Use the key that made the CSR you sent to Valida.');
+  if (!okOwner) return fail('The owner private key does NOT match the owner certificate.');
+
+  add('ok', 'Consent ' + data.consent_id + ' - timestamps ' + procTs + ' / ' + ownerTs + '.');
+  add('ok', 'Certificate: ' + (procCert.subject.cn || procCert.subject.dn) + ' - valid until ' + procCert.notAfter.toISOString().slice(0, 10) + ' - ' + procKey.kind + (procKey.curve ? ' ' + procKey.curve : '') + ' key (' + procKey.format + ').');
+  add('ok', 'Private key matches the certificate; signatures verify locally.');
+  add('ok', 'Signs ' + Object.keys(record).length + ' fields: ' + Object.keys(record).sort().join(', ') + '. Processor label ' + JSON.stringify(procLabel) + ', owner label ' + JSON.stringify(ownerLabel) + '.', true);
+  if (skipped.length) add('info', 'Not signed: ' + skipped.join(', ') + '.', true);
+
+  const body = {
+    consent_id: data.consent_id,
+    processor_timestamp: procTs,
+    processor_signature: procSig.b64,
+    processor_certificate: procCert.pem,
+    owner_timestamp: ownerTs,
+    owner_signature: ownerSig.b64,
+    owner_certificate: ownerCert.pem,
+  };
+  if (ownerProps) body.owner_properties = ownerProps;
+
+  return { body, checks, canonical, processorPayload, ownerPayload };
+}
+
+// The guide is ambiguous about which fields form the consent record, so build every
+// plausible reading, most likely first. Same timestamps for all; duplicates removed.
+const VARIANTS = [
+  { recordMode: 'valida', labelTrim: false, title: 'Consent record as built by Valida\'s own Postman collection',
+    why: 'scope_codes joined into one string, customer_type FULL_KYC, data_owner_reference without full_name, exact signer label.' },
+];
+
+async function generateVariants(o) {
+  const now = o.now || Math.floor(Date.now() / 1000);
+  const variants = [], seen = new Set();
+  let firstFail = null, needsInitReq = false;
+  for (const v of VARIANTS) {
+    const r = await generate(Object.assign({}, o, { recordMode: v.recordMode, labelTrim: v.labelTrim, now }));
+    if (!r.body) {
+      const last = r.checks[r.checks.length - 1].text;
+      if (last.startsWith('NEEDS_INIT_REQUEST')) { needsInitReq = true; continue; }
+      if (!firstFail) firstFail = r;
+      continue;
+    }
+    if (seen.has(r.processorPayload)) continue;
+    seen.add(r.processorPayload);
+    variants.push(Object.assign({}, v, r));
+  }
+  if (!variants.length) {
+    if (firstFail) return { variants, checks: firstFail.checks };
+    return { variants, checks: [{ level: 'err', text: needsInitReq
+      ? 'Box 1b is empty. Paste the init request body (Hoppscotch Console line "Signer box 1b = ...", or the init_request_json environment value) and click Generate again.'
+      : 'Nothing could be generated.' }] };
+  }
+  const checks = variants[0].checks.filter(c => !c.variant);
+  return { variants, checks };
+}
+
+</script>
+
+<script>
+// ======================================================================
+// UI wiring
+// ======================================================================
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function radio(name) { return document.querySelector('input[name="' + name + '"]:checked').value; }
+
+function showInfo(el, lines, level) {
+  el.innerHTML = lines.map(l => '<div>' + l + '</div>').join('');
+  el.className = 'info show ' + (level || '');
+}
+function hideInfo(el) { el.className = 'info'; el.innerHTML = ''; }
+
+// Read a file as text if it is PEM, otherwise convert binary DER to PEM.
+function loadFile(input, target, kind, after) {
+  input.addEventListener('change', () => {
+    const f = input.files[0];
+    if (!f) return;
+    const r = new FileReader();
+    r.onload = () => {
+      const bytes = new Uint8Array(r.result);
+      const asText = dec.decode(bytes);
+      try {
+        if (asText.includes('-----BEGIN')) target.value = asText.trim();
+        else target.value = kind === 'cert' ? toPem('CERTIFICATE', bytes) : keyDerToPem(bytes);
+      } catch (e) { target.value = ''; alert('Could not read ' + f.name + ': ' + e.message); }
+      input.value = '';
+      after && after();
+    };
+    r.readAsArrayBuffer(f);
+  });
+}
+
+function describeCert(text, el) {
+  if (!text.trim()) return hideInfo(el);
+  try {
+    const c = parseCertText(text);
+    const now = new Date();
+    const valid = now >= c.notBefore && now <= c.notAfter;
+    const lines = [
+      '<b>Subject:</b> ' + esc(c.subject.dn || '-'),
+      '<b>Issuer:</b> ' + esc(c.issuer.dn || '-'),
+      '<b>Valid:</b> ' + c.notBefore.toISOString().slice(0, 10) + ' to ' + c.notAfter.toISOString().slice(0, 10) + (valid ? '' : ' <b>(not valid now)</b>'),
+      '<b>Key:</b> ' + esc(c.keyType + (c.curve ? ' ' + c.curve : '')),
+    ];
+    if (c.san.length) lines.splice(1, 0, '<b>DNS names:</b> ' + esc(c.san.join(', ')));
+    showInfo(el, lines, valid ? '' : 'warn');
+  } catch (e) { showInfo(el, [esc(e.message)], 'err'); }
+}
+function describeKey(text, el) {
+  if (!text.trim()) return hideInfo(el);
+  try {
+    const k = parseKeyText(text);
+    showInfo(el, ['<b>Loaded:</b> ' + k.kind + (k.curve ? ' ' + k.curve : '') + ' private key (' + k.format + ')'], 'ok');
+  } catch (e) { showInfo(el, [esc(e.message)], 'err'); }
+}
+function describeInit() {
+  const t = $('initResp').value;
+  if (!t.trim()) return hideInfo($('initInfo'));
+  try {
+    const d = parseInitResponse(t);
+    if (d.processor_signer_label && !$('procLabel').dataset.edited) $('procLabel').value = d.processor_signer_label;
+    if (d.data_owner_id && !$('ownerLabel').dataset.edited) $('ownerLabel').value = d.data_owner_id;
+    const lines = [
+      '<b>consent_id:</b> ' + esc(d.consent_id),
+      '<b>status:</b> ' + esc(d.status || '-') + (d.expires_at ? ' &nbsp; <b>expires_at:</b> ' + esc(d.expires_at) : ''),
+      '<b>processor_signer_label:</b> ' + esc(d.processor_signer_label != null ? JSON.stringify(d.processor_signer_label) : '(missing)') + ' &nbsp; <b>data_owner_id:</b> ' + esc(d.data_owner_id || '(missing)'),
+    ];
+    const lbl = d.processor_signer_label || '';
+    if (lbl !== lbl.trim()) lines.push('Note: the signer label has a space at the start or end. It is kept exactly as returned.');
+    const lacks = ['data_processor_id', 'data_owner_reference'].filter(f => d[f] == null);
+    if (lacks.length && !$('initReq').value.trim()) lines.push('Response does not include <b>' + lacks.join(', ') + '</b>: paste the init request body in 1b below.');
+    showInfo($('initInfo'), lines, lacks.length && !$('initReq').value.trim() ? 'warn' : '');
+  } catch (e) { showInfo($('initInfo'), [esc(e.message)], 'err'); }
+}
+
+loadFile($('certFile'), $('certText'), 'cert', () => describeCert($('certText').value, $('certInfo')));
+loadFile($('keyFile'), $('keyText'), 'key', () => describeKey($('keyText').value, $('keyInfo')));
+loadFile($('ownerCertFile'), $('ownerCertText'), 'cert');
+loadFile($('ownerKeyFile'), $('ownerKeyText'), 'key');
+$('certText').addEventListener('input', () => describeCert($('certText').value, $('certInfo')));
+$('keyText').addEventListener('input', () => describeKey($('keyText').value, $('keyInfo')));
+$('initResp').addEventListener('input', describeInit);
+$('initReq').addEventListener('input', describeInit);
+$('initReq').addEventListener('input', fillOwnerProps);
+$('ownerProps').addEventListener('input', () => { delete $('ownerProps').dataset.auto; });
+
+// Same owner_properties as Valida's Postman collection: id_type, SHA-256(id_number), placeholder portrait hash.
+async function sha256hex(t) {
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(t)));
+  return Array.from(h, b => b.toString(16).padStart(2, '0')).join('');
+}
+async function fillOwnerProps() {
+  const box = $('ownerProps');
+  if (box.value.trim() && !box.dataset.auto) return; // never overwrite something typed by hand
+  let r;
+  try { r = (JSON.parse($('initReq').value) || {}).data_owner_reference; } catch (e) { return; }
+  if (!r || !r.id_type) return;
+  const props = { auth_proof: { id_type: r.id_type, id_num_hash: await sha256hex(r.id_number || ''), portrait_hash: await sha256hex('portrait') } };
+  box.value = JSON.stringify(props, null, 2);
+  box.dataset.auto = '1';
+}
+['procLabel', 'ownerLabel'].forEach(id => $(id).addEventListener('input', () => { $(id).dataset.edited = '1'; }));
+
+$('keyToggle').addEventListener('click', () => {
+  const masked = $('keyText').classList.toggle('masked');
+  $('ownerKeyText').classList.toggle('masked', masked);
+  $('keyToggle').textContent = masked ? 'Show key text' : 'Hide key text';
+});
+document.querySelectorAll('input[name="ownerMode"]').forEach(r => r.addEventListener('change', () => {
+  $('ownerSeparate').style.display = radio('ownerMode') === 'separate' ? 'block' : 'none';
+}));
+
+$('go').addEventListener('click', async () => {
+  $('go').disabled = true;
+  try {
+    const res = await generateVariants({
+      initText: $('initResp').value,
+      initReqText: $('initReq').value,
+      ownerMode: radio('ownerMode'),
+      procCertText: $('certText').value,
+      procKeyText: $('keyText').value,
+      ownerCertText: $('ownerCertText').value,
+      ownerKeyText: $('ownerKeyText').value,
+      ownerPropsText: $('ownerProps').value,
+      procLabel: $('procLabel').value,
+      ownerLabel: $('ownerLabel').value,
+    });
+    const icon = { ok: '&#10003;', warn: '!', err: '&#10007;', info: 'i' };
+    $('checks').innerHTML = res.checks.map(c => '<li class="' + c.level + '"><span class="ic">' + icon[c.level] + '</span><span>' + esc(c.text) + '</span></li>').join('');
+    renderVariants(res.variants);
+    $('resultBlock').style.display = res.variants.length ? 'block' : 'none';
+    $('output').classList.add('show');
+    $('output').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (e) {
+    $('checks').innerHTML = '<li class="err"><span class="ic">&#10007;</span><span>' + esc(e.message || String(e)) + '</span></li>';
+    $('resultBlock').style.display = 'none';
+    $('output').classList.add('show');
+  } finally { $('go').disabled = false; }
+});
+
+function renderVariants(variants) {
+  const box = $('variants');
+  box.innerHTML = '';
+  variants.forEach((v, i) => {
+    const bodyText = JSON.stringify(v.body, null, 2);
+    const meta = v.checks.filter(c => c.variant).map(c => c.text).join(' ');
+    const el = document.createElement('div');
+    el.className = 'variant';
+    el.innerHTML =
+      '<div class="vhead"><b>' + esc(v.title) + '</b></div>' +
+      '<div class="vwhy">' + esc(v.why) + '</div>' +
+      '<div class="vmeta">' + esc(meta) + '</div>' +
+      '<div class="actions"><button class="primary" type="button">Copy request body</button>' +
+      '<button type="button" class="dl">Download .json</button><span class="copied"></span></div>' +
+      '<details><summary>Request body</summary><pre class="b"></pre></details>' +
+      '<details><summary>Canonical consent record</summary><pre class="c"></pre></details>' +
+      '<details><summary>Processor payload (string that was signed)</summary><pre class="p"></pre></details>' +
+      '<details><summary>Owner payload (string that was signed)</summary><pre class="o"></pre></details>';
+    el.querySelector('pre.b').textContent = bodyText;
+    el.querySelector('pre.c').textContent = v.canonical;
+    el.querySelector('pre.p').textContent = v.processorPayload;
+    el.querySelector('pre.o').textContent = v.ownerPayload;
+    el.querySelector('button.primary').addEventListener('click', async () => {
+      await copyText(bodyText);
+      box.querySelectorAll('.copied').forEach(s => { s.textContent = ''; });
+      el.querySelector('.copied').textContent = 'Copied - timestamps are ' + Math.round(Date.now() / 1000 - v.body.processor_timestamp) + 's old';
+    });
+    el.querySelector('button.dl').addEventListener('click', () => {
+      const a = document.createElement('a');
+      a.href = 'data:application/json;charset=utf-8,' + encodeURIComponent(bodyText);
+      a.download = 'sign-request-' + v.body.consent_id + '.json';
+      a.click();
+    });
+    box.appendChild(el);
+  });
+}
+
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); }
+  catch (e) { // file:// pages sometimes block the clipboard API
+    const t = document.createElement('textarea');
+    t.value = text; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove();
+  }
+}
+
+$('clear').addEventListener('click', () => {
+  ['initResp', 'initReq', 'certText', 'keyText', 'ownerCertText', 'ownerKeyText', 'ownerProps', 'procLabel', 'ownerLabel'].forEach(id => { $(id).value = ''; delete $(id).dataset.edited; delete $(id).dataset.auto; });
+  ['initInfo', 'certInfo', 'keyInfo'].forEach(id => hideInfo($(id)));
+  $('variants').innerHTML = '';
+  $('output').classList.remove('show');
+});
+</script>
+</body>
+</html>
